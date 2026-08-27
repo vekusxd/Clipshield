@@ -20,9 +20,11 @@ A region of copied text that equals an entry in the Watchlist.
 _Avoid_: hit, occurrence, finding
 
 **Placeholder**:
-The neutral English text substituted for a Match — `text1`, `text2`, numbered within a single
-copy so that distinct Secrets stay distinguishable. Never a real word from the user's language.
-_Avoid_: replacement, stub, redaction, mask (the noun)
+The text substituted for a Match. A Secret may carry its own, chosen when it was added, so that
+copied text stays readable — a hostname can read as another hostname. A Secret without one falls
+back to the numbered default, `REDACTED1`, `REDACTED2`, numbered within a single copy so that
+distinct Secrets stay distinguishable.
+_Avoid_: replacement, stub, redaction, label, mask (the noun)
 
 **Mask**:
 To substitute a Match for its Placeholder in text on its way to the system clipboard.

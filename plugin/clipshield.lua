@@ -10,7 +10,11 @@ end, { range = true, desc = "Yank to the clipboard without masking Secrets" })
 
 vim.api.nvim_create_user_command("ClipshieldAdd", function()
   clipshield.add_selection()
-end, { range = true, desc = "Add the selection to the Watchlist" })
+end, { range = true, desc = "Add the selection to the Watchlist, choosing what it reads as" })
+
+vim.api.nvim_create_user_command("ClipshieldAddDefault", function()
+  clipshield.add_selection_default()
+end, { range = true, desc = "Add the selection to the Watchlist with the default placeholder" })
 
 vim.api.nvim_create_user_command("ClipshieldList", function()
   clipshield.open()

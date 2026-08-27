@@ -4,12 +4,17 @@ Keeps secrets out of your clipboard. ([По-русски](README.ru.md))
 
 You keep a list of values you never want to paste anywhere — API keys, tokens, passwords. They stay
 fully visible while you edit, and your files are never modified. The moment you copy text to the
-**system clipboard**, any of those values in it are substituted for `text1`, `text2`, and so on.
+**system clipboard**, any of those values in it are substituted for a placeholder.
+
+When you add a value you say what it should read as. Give a hostname a fake hostname and your logs
+still make sense to you; say nothing and it becomes `REDACTED1`, `REDACTED2`, numbered so that two
+different secrets never look like the same one.
 
 ```
 # in your editor                          # in your clipboard
-OPENAI_KEY=sk-proj-Ab3xK9zzQq             OPENAI_KEY=text1
-GH_TOKEN=ghp_7fQ2mLwPd                    GH_TOKEN=text2
+OPENAI_KEY=sk-proj-Ab3xK9zzQq             OPENAI_KEY=REDACTED1
+GH_TOKEN=ghp_7fQ2mLwPd                    GH_TOKEN=REDACTED2
+error.log  mysite.example                 error.log  site1.internal
 ```
 
 Paste that into a chat window, an issue, a message to a colleague — the keys are not in it.
@@ -39,13 +44,14 @@ No `setup()` call is needed — it works as soon as it is installed.
 
 | Mapping        | Mode   | Does                                                    |
 | -------------- | ------ | ------------------------------------------------------- |
-| `<leader>sa`   | visual | Add the selection to the watchlist, asking for a label  |
+| `<leader>sa`   | visual | Add the selection, asking what it should read as        |
+| `<leader>sA`   | visual | Add the selection with the default placeholder, no questions |
 | `<leader>sy`   | visual | Copy the selection **unmasked**, when the key is the point |
 | `<leader>sl`   | normal | Open the watchlist as an ordinary buffer                |
 | `<leader>sd`   | normal | Pick an entry to remove                                 |
 
-Same things as commands: `:ClipshieldAdd` (with a range), `:YankRaw` (with a range),
-`:ClipshieldList`, `:ClipshieldDelete`.
+Same things as commands: `:ClipshieldAdd` and `:ClipshieldAddDefault` (with a range), `:YankRaw`
+(with a range), `:ClipshieldList`, `:ClipshieldDelete`.
 
 Editing the list *is* opening the file. It is a normal buffer: change a line, delete one with `dd`,
 add one by hand, `:w`. Changes take effect on the next copy.
@@ -57,9 +63,11 @@ starting with `#` are ignored, so you can leave yourself notes.
 
 ```
 # work
-{"value":"sk-proj-Ab3xK9zzQq","label":"openai prod"}
-{"value":"ghp_7fQ2mLwPd","label":"github ci"}
+{"value":"mysite.example","replacement":"site1.internal"}
+{"value":"sk-proj-Ab3xK9zzQq"}
 ```
+
+`replacement` is what the value reads as when copied; leave it out for the numbered default.
 
 **This file holds your real keys, in the clear.** That is unavoidable — matching them in copied text
 means knowing what they are. Treat it like any other file full of secrets.
@@ -80,7 +88,7 @@ Defaults, all optional:
 ```lua
 require("clipshield").setup({
   watchlist = vim.fs.joinpath(vim.fn.stdpath("data"), "clipshield", "watchlist.jsonl"),
-  placeholder = "text",   -- placeholders are this word plus a number
+  placeholder = "REDACTED",  -- entries without their own replacement use this plus a number
   min_length = 8,         -- refuse to add anything shorter
   keymaps = true,         -- false to bind everything yourself
   prefix = "<leader>s",

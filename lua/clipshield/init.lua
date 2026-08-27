@@ -6,8 +6,9 @@ local M = {}
 M.config = {
   -- Where the Watchlist lives. One JSON object per line.
   watchlist = vim.fs.joinpath(vim.fn.stdpath("data"), "clipshield", "watchlist.jsonl"),
-  -- Placeholders are this word plus a number: text1, text2, ...
-  placeholder = "text",
+  -- Entries with no replacement of their own get this word plus a number:
+  -- REDACTED1, REDACTED2, ...
+  placeholder = "REDACTED",
   -- Refuse to add anything shorter than this; short entries match everywhere.
   min_length = 8,
   -- Default mappings. Set to false to bind everything yourself.
@@ -55,13 +56,8 @@ local function on_yank()
   end
   if #entries == 0 then return end
 
-  local values = {}
-  for _, entry in ipairs(entries) do
-    values[#values + 1] = entry.value
-  end
-
   local text = table.concat(event.regcontents, "\n")
-  local masked, count = mask.apply(text, values, M.config.placeholder)
+  local masked, count = mask.apply(text, entries, M.config.placeholder)
   if count == 0 then return end
 
   local lines = vim.split(masked, "\n", { plain = true })
@@ -93,7 +89,8 @@ function M.yank_raw_range(line1, line2)
   without_masking(("%d,%dyank +"):format(line1, line2))
 end
 
-function M.add_selection()
+--- The selection, or nil if it cannot go into the Watchlist.
+local function selected_value()
   local lines = vim.fn.getregion(
     vim.fn.getpos("'<"),
     vim.fn.getpos("'>"),
@@ -107,18 +104,35 @@ function M.add_selection()
         :format(#value, M.config.min_length),
       vim.log.levels.WARN
     )
-    return
+    return nil
   end
 
   for _, entry in ipairs(watchlist.read()) do
-    -- Already known: nothing to do, and no reason to ask for a label.
-    if entry.value == value then return end
+    -- Already known: nothing to do, and no reason to ask anything.
+    if entry.value == value then return nil end
   end
 
-  vim.ui.input({ prompt = "Label (optional): " }, function(label)
-    if label == nil then return end
-    watchlist.add(value, vim.trim(label))
+  return value
+end
+
+--- Add the selection, asking what it should read as when copied.
+function M.add_selection()
+  local value = selected_value()
+  if not value then return end
+
+  vim.ui.input({ prompt = "Replace with: " }, function(replacement)
+    if replacement == nil then return end
+    watchlist.add(value, vim.trim(replacement))
   end)
+end
+
+--- Add the selection with the numbered default placeholder, asking nothing.
+--- Any prompt here would be read as "what should this turn into?", which is
+--- the other mapping's job.
+function M.add_selection_default()
+  local value = selected_value()
+  if not value then return end
+  watchlist.add(value, "")
 end
 
 function M.open()
@@ -136,10 +150,7 @@ function M.delete()
 
   vim.ui.select(entries, {
     prompt = "Remove from Watchlist:",
-    format_item = function(entry)
-      local preview = #entry.value > 12 and (entry.value:sub(1, 12) .. "…") or entry.value
-      return entry.label ~= "" and ("%s  (%s)"):format(entry.label, preview) or preview
-    end,
+    format_item = watchlist.describe,
   }, function(choice)
     if choice then watchlist.remove(choice.value) end
   end)
@@ -164,7 +175,9 @@ local function apply_keymaps()
   end
 
   map("x", p .. "a", ":<C-u>lua require('clipshield').add_selection()<CR>",
-    "add selection to Watchlist")
+    "add selection to Watchlist, choosing what it reads as")
+  map("x", p .. "A", ":<C-u>lua require('clipshield').add_selection_default()<CR>",
+    "add selection to Watchlist with the default placeholder")
   map("x", p .. "y", ":<C-u>lua require('clipshield').yank_raw_selection()<CR>",
     "yank selection unmasked")
   map("n", p .. "l", M.open, "open Watchlist")

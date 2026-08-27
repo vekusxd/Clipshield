@@ -5,16 +5,16 @@
 
 local M = {}
 
---- Every occurrence of every value, as {s, e, value} spans over `text`.
-local function occurrences(text, values)
+--- Every occurrence of every entry, as {s, e, entry} spans over `text`.
+local function occurrences(text, entries)
   local found = {}
-  for _, value in ipairs(values) do
-    if #value > 0 then
+  for _, entry in ipairs(entries) do
+    if #entry.value > 0 then
       local init = 1
       while true do
-        local s, e = string.find(text, value, init, true)
+        local s, e = string.find(text, entry.value, init, true)
         if not s then break end
-        found[#found + 1] = { s = s, e = e, value = value }
+        found[#found + 1] = { s = s, e = e, entry = entry }
         init = s + 1
       end
     end
@@ -49,25 +49,35 @@ local function claim(found)
 end
 
 --- Replace every Match in `text` with its Placeholder.
---- Numbering runs from the start of `text`, so the first Secret a reader meets
---- is always `text1`, and the same Secret twice keeps the same number.
+---
+--- An entry carrying its own replacement is substituted for it verbatim: the
+--- user chose that text and wants to read exactly it. Everything else falls
+--- back to the numbered default, where a number is the only thing that keeps
+--- two different Secrets apart. Numbering runs from the start of `text`, so
+--- the first such Secret a reader meets is always number one, and the same
+--- Secret twice keeps the same number.
 ---@return string masked, integer count
-function M.apply(text, values, placeholder)
-  placeholder = placeholder or "text"
+function M.apply(text, entries, default)
+  default = default or "REDACTED"
 
-  local kept = claim(occurrences(text, values))
+  local kept = claim(occurrences(text, entries))
   if #kept == 0 then return text, 0 end
 
   local numbers, last_number = {}, 0
   local out, pos = {}, 1
 
   for _, span in ipairs(kept) do
-    if not numbers[span.value] then
-      last_number = last_number + 1
-      numbers[span.value] = last_number
+    local entry = span.entry
+    local replacement = entry.replacement
+    if replacement == nil or replacement == "" then
+      if not numbers[entry.value] then
+        last_number = last_number + 1
+        numbers[entry.value] = last_number
+      end
+      replacement = default .. numbers[entry.value]
     end
     out[#out + 1] = text:sub(pos, span.s - 1)
-    out[#out + 1] = placeholder .. numbers[span.value]
+    out[#out + 1] = replacement
     pos = span.e + 1
   end
   out[#out + 1] = text:sub(pos)

@@ -4,12 +4,17 @@
 
 Ты держишь список значений, которые не должны никуда уезжать — API-ключи, токены, пароли.
 В редакторе они видны как есть, файлы не меняются. Но как только ты копируешь текст **в системный
-буфер обмена**, все значения из списка заменяются на `text1`, `text2` и так далее.
+буфер обмена**, все значения из списка заменяются на заглушки.
+
+При добавлении ты сам говоришь, чем значение должно притворяться. Подменил хостнейм другим
+хостнеймом — и логи по-прежнему читаются. Ничего не сказал — будет `REDACTED1`, `REDACTED2`,
+с номерами, чтобы два разных секрета не выглядели одинаково.
 
 ```
 # что ты видишь в редакторе            # что оказалось в буфере обмена
-OPENAI_KEY=sk-proj-Ab3xK9zzQq          OPENAI_KEY=text1
-GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=text2
+OPENAI_KEY=sk-proj-Ab3xK9zzQq          OPENAI_KEY=REDACTED1
+GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=REDACTED2
+error.log  mysite.example              error.log  site1.internal
 ```
 
 Вставляешь это в чат, в issue, в сообщение коллеге — ключей там нет.
@@ -52,12 +57,14 @@ GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=text2
 
 | Клавиши      | Режим      | Что делает                                          |
 | ------------ | ---------- | --------------------------------------------------- |
-| `<leader>sa` | визуальный | Добавить выделенное в список, спросит метку          |
+| `<leader>sa` | визуальный | Добавить выделенное, спросит **на что заменять**      |
+| `<leader>sA` | визуальный | Добавить с дефолтной заглушкой, ничего не спрашивает  |
 | `<leader>sy` | визуальный | Скопировать выделенное **без маскирования**          |
 | `<leader>sl` | обычный    | Открыть список обычным буфером                       |
 | `<leader>sd` | обычный    | Выбрать запись и удалить                             |
 
-То же самое командами: `:ClipshieldAdd`, `:YankRaw`, `:ClipshieldList`, `:ClipshieldDelete`.
+То же самое командами: `:ClipshieldAdd`, `:ClipshieldAddDefault`, `:YankRaw`, `:ClipshieldList`,
+`:ClipshieldDelete`.
 
 Обычное копирование (`y`, `yy`, `"+y`) трогать не надо — оно маскируется само.
 
@@ -70,9 +77,11 @@ GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=text2
 
 ```
 # рабочее
-{"value":"sk-proj-Ab3xK9zzQq","label":"openai prod"}
-{"value":"ghp_7fQ2mLwPd","label":"github ci"}
+{"value":"mysite.example","replacement":"site1.internal"}
+{"value":"sk-proj-Ab3xK9zzQq"}
 ```
+
+`replacement` — то, чем значение притворяется при копировании. Нет поля — будет заглушка с номером.
 
 Редактируется просто как текст: `<leader>sl` открывает файл обычным буфером, дальше `dd` чтобы
 удалить строку, руками дописать чтобы добавить, `:w` чтобы сохранить. Изменения подхватываются
@@ -98,7 +107,7 @@ GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=text2
 ```lua
 require("clipshield").setup({
   watchlist = vim.fs.joinpath(vim.fn.stdpath("data"), "clipshield", "watchlist.jsonl"),
-  placeholder = "text",   -- заглушки это слово плюс номер
+  placeholder = "REDACTED",  -- записи без своей замены получают это слово плюс номер
   min_length = 8,         -- короче не добавлять
   keymaps = false,        -- отключить дефолтные маппинги и навесить свои
   prefix = "<leader>s",

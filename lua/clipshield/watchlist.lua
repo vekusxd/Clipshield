@@ -1,6 +1,9 @@
 -- The Watchlist: one JSON object per line, machine-global, hand-editable.
 --
---   {"value":"sk-proj-Ab3xK9...","label":"openai prod"}
+--   {"value":"sk-proj-Ab3xK9...","replacement":"my-api-key"}
+--   {"value":"ghp_7fQ2m..."}
+--
+-- An entry without a replacement gets the numbered default placeholder.
 --
 -- Blank lines and lines starting with # are ignored, so the file can carry
 -- comments even though JSON cannot.
@@ -34,7 +37,13 @@ function M.read()
     if trimmed ~= "" and trimmed:sub(1, 1) ~= "#" then
       local decoded_ok, entry = pcall(vim.json.decode, trimmed)
       if decoded_ok and type(entry) == "table" and type(entry.value) == "string" and #entry.value > 0 then
-        entries[#entries + 1] = { value = entry.value, label = entry.label or "" }
+        entries[#entries + 1] = {
+          value = entry.value,
+          replacement = type(entry.replacement) == "string" and entry.replacement or "",
+          -- Entries written before replacements existed. Shown in the menu so
+          -- the list stays readable, never substituted into copied text.
+          label = type(entry.label) == "string" and entry.label or "",
+        }
       else
         broken[#broken + 1] = n
       end
@@ -51,7 +60,14 @@ function M.read()
 end
 
 local function serialise(entry)
-  return vim.json.encode({ value = entry.value, label = entry.label or "" })
+  local out = { value = entry.value }
+  if entry.replacement and entry.replacement ~= "" then
+    out.replacement = entry.replacement
+  end
+  if entry.label and entry.label ~= "" then
+    out.label = entry.label
+  end
+  return vim.json.encode(out)
 end
 
 function M.write(entries)
@@ -67,14 +83,22 @@ function M.write(entries)
 end
 
 --- @return boolean added -- false when the value is already known
-function M.add(value, label)
+function M.add(value, replacement)
   local entries = M.read()
   for _, entry in ipairs(entries) do
     if entry.value == value then return false end
   end
-  entries[#entries + 1] = { value = value, label = label or "" }
+  entries[#entries + 1] = { value = value, replacement = replacement or "" }
   M.write(entries)
   return true
+end
+
+--- How an entry should read in a menu: what it turns into, or failing that
+--- enough of the value to recognise it by.
+function M.describe(entry)
+  if entry.replacement ~= "" then return "→ " .. entry.replacement end
+  if entry.label ~= "" then return entry.label end
+  return #entry.value > 12 and (entry.value:sub(1, 12) .. "…") or entry.value
 end
 
 function M.remove(value)
