@@ -33,7 +33,7 @@ GH_TOKEN=ghp_7fQ2mLwPd                 GH_TOKEN=text2
 В конфиг lazy.nvim добавить:
 
 ```lua
-{ "ВЛАДЕЛЕЦ/clipshield.nvim" }
+{ "vekusxd/Clipshield" }
 ```
 
 Всё. `setup()` вызывать не нужно, плагин работает сразу после установки.
